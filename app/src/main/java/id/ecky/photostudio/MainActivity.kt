@@ -3,112 +3,134 @@ package id.ecky.photostudio
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import android.net.Uri
 import android.view.Gravity
+import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
 
+    private lateinit var root: LinearLayout
+    private var photoView: ImageView? = null
+
     private val black = Color.rgb(15, 15, 18)
-    private val yellow = Color.rgb(255, 210, 35)
     private val blue = Color.rgb(35, 105, 245)
-    private val red = Color.rgb(235, 55, 65)
+    private val yellow = Color.rgb(255, 210, 35)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        showHome()
+    }
 
-        window.statusBarColor = black
-        window.navigationBarColor = black
-
-        val root = LinearLayout(this).apply {
+    private fun setupRoot() {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(24, 35, 24, 24)
             setBackgroundColor(black)
-            setPadding(22, 35, 22, 20)
         }
+        setContentView(root)
+    }
+
+    private fun showHome() {
+        setupRoot()
 
         val logo = TextView(this).apply {
-            text = "ECKY"
+            text = "LVC"
             textSize = 38f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif", Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, 20, 0, 5)
+            setTextColor(Color.WHITE)
+            typeface = Typeface.DEFAULT_BOLD
         }
         root.addView(logo)
 
         val subtitle = TextView(this).apply {
             text = "PHOTO STUDIO"
-            textSize = 12f
-            setTextColor(blue)
+            textSize = 13f
             gravity = Gravity.CENTER
-            letterSpacing = 0.3f
+            setTextColor(blue)
         }
         root.addView(subtitle)
 
-        val heading = TextView(this).apply {
-            text = "Your Creative Studio"
-            textSize = 23f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 45, 0, 8)
-        }
-        root.addView(heading)
-
-        val description = TextView(this).apply {
-            text = "Create something extraordinary."
-            textSize = 14f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 0, 0, 25)
-        }
-        root.addView(description)
-
-        addMenu(root, "CAMERA", "Capture your best moments", yellow)
-        addMenu(root, "PHOTO EDITOR", "Edit your photos beautifully", blue)
-        addMenu(root, "VIDEO EDITOR", "Create amazing videos", red)
-        addMenu(root, "VIDEO STABILIZER", "Make videos smoother", yellow)
-        addMenu(root, "HD ENHANCER", "Improve photo and video quality", blue)
-        addMenu(root, "MY GALLERY", "View your creations", red)
-
-        setContentView(root)
+        addButton("CAMERA") {}
+        addButton("PHOTO EDITOR") { showEditor() }
+        addButton("VIDEO EDITOR") {}
+        addButton("VIDEO STABILIZER") {}
+        addButton("HD ENHANCER") {}
+        addButton("MY GALLERY") {}
     }
 
-    private fun addMenu(
-        root: LinearLayout,
-        title: String,
-        description: String,
-        accent: Int
-    ) {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 16, 20, 16)
-            setBackgroundColor(Color.rgb(32, 32, 37))
-        }
-
-        val name = TextView(this).apply {
+    private fun addButton(title: String, action: () -> Unit) {
+        val button = Button(this).apply {
             text = title
-            textSize = 16f
-            setTextColor(accent)
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(blue)
+            setOnClickListener { action() }
         }
-
-        val detail = TextView(this).apply {
-            text = description
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 5, 0, 0)
-        }
-
-        card.addView(name)
-        card.addView(detail)
 
         val params = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
+            65
         )
-        params.setMargins(0, 7, 0, 7)
+        params.setMargins(0, 12, 0, 0)
+        root.addView(button, params)
+    }
 
-        root.addView(card, params)
+    private fun showEditor() {
+        setupRoot()
+
+        val title = TextView(this).apply {
+            text = "PHOTO EDITOR"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(yellow)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        root.addView(title)
+
+        photoView = ImageView(this).apply {
+            setBackgroundColor(Color.rgb(35, 35, 40))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+
+        root.addView(
+            photoView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        addButton("PILIH FOTO DARI GALERI") {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                type = "image/*"
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            startActivityForResult(intent, 100)
+        }
+
+        addButton("KEMBALI") { showHome() }
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 100 && resultCode == RESULT_OK) {
+            val uri: Uri = data?.data ?: return
+            photoView?.setImageURI(uri)
+        }
     }
 }
