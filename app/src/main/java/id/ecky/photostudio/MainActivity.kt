@@ -14,6 +14,7 @@ class MainActivity : Activity() {
 
     private lateinit var root: LinearLayout
     private lateinit var photoView: ImageView
+
     private var original: Bitmap? = null
     private var rotation = 0f
     private var brightness = 0f
@@ -25,6 +26,9 @@ class MainActivity : Activity() {
         "Original", "Vintage", "Black & White",
         "Sepia", "Cool", "Warm", "Cinematic"
     )
+
+    private val undoStack = ArrayList<Bitmap>()
+    private val redoStack = ArrayList<Bitmap>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,28 +56,24 @@ class MainActivity : Activity() {
 
     private fun showHome() {
         setupRoot()
-
-        val title = TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = "LVC PHOTO STUDIO"
             textSize = 28f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-        }
-        root.addView(title)
-
+        })
         button("PHOTO EDITOR") { showEditor() }
     }
 
     private fun showEditor() {
         setupRoot()
 
-        val title = TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = "LVC PHOTO EDITOR"
             textSize = 23f
             gravity = Gravity.CENTER
             setTextColor(Color.YELLOW)
-        }
-        root.addView(title)
+        })
 
         photoView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -92,6 +92,10 @@ class MainActivity : Activity() {
             startActivityForResult(intent, 100)
         }
 
+        button("CROP FOTO") { cropPhoto() }
+        button("UNDO") { undo() }
+        button("REDO") { redo() }
+
         addSlider("Brightness", -100, 100) {
             brightness = it.toFloat()
             updatePhoto()
@@ -107,36 +111,16 @@ class MainActivity : Activity() {
             updatePhoto()
         }
 
-        val filterTitle = TextView(this).apply {
-            text = "PHOTO FILTERS"
-            textSize = 17f
-            setTextColor(Color.YELLOW)
-            setPadding(0, 12, 0, 5)
-        }
-        root.addView(filterTitle)
-
-        val filterRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-
         filters.forEach { filter ->
-            val b = Button(this).apply {
-                text = filter
-                textSize = 10f
-                setTextColor(Color.WHITE)
-                setOnClickListener {
-                    selectedFilter = filter
-                    updatePhoto()
-                }
+            button("FILTER: $filter") {
+                saveUndo()
+                selectedFilter = filter
+                updatePhoto()
             }
-            filterRow.addView(b, LinearLayout.LayoutParams(
-                0, 55, 1f
-            ))
         }
-
-        root.addView(filterRow)
 
         button("ROTATE 90°") {
+            saveUndo()
             rotation += 90f
             updatePhoto()
         }
@@ -173,57 +157,119 @@ class MainActivity : Activity() {
         root.addView(seek)
     }
 
-    private fun createFilter(): ColorMatrix {
-        val matrix = when (selectedFilter) {
-            "Black & White" -> ColorMatrix().apply { setSaturation(0f) }
+    private fun saveUndo() {
+        renderPhoto()?.let {
+            undoStack.add(it.copy(Bitmap.Config.ARGB_8888, true))
+            redoStack.clear()
+            if (undoStack.size > 10) undoStack.removeAt(0)
+        }
+    }
 
+    private fun undo() {
+        if (undoStack.isEmpty()) {
+            toast("Tidak ada perubahan sebelumnya")
+            return
+        }
+        redoStack.add(renderPhoto()!!)
+        val previous = undoStack.removeAt(undoStack.lastIndex)
+        original = previous
+        rotation = 0f
+        brightness = 0f
+        contrast = 1f
+        saturation = 1f
+        selectedFilter = "Original"
+        updatePhoto()
+    }
+
+    private fun redo() {
+        if (redoStack.isEmpty()) {
+            toast("Tidak ada perubahan untuk diulang")
+            return
+        }
+        undoStack.add(renderPhoto()!!)
+        original = redoStack.removeAt(redoStack.lastIndex)
+        rotation = 0f
+        brightness = 0f
+        contrast = 1f
+        saturation = 1f
+        selectedFilter = "Original"
+        updatePhoto()
+    }
+
+    private fun cropPhoto() {
+        val uri = contentResolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            android.content.ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "LVC_Crop_Temp.jpg")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            }
+        )
+
+        if (uri == null) {
+            toast("Tidak dapat memulai crop")
+            return
+        }
+
+        val intent = Intent("com.android.camera.action.CROP").apply {
+            setDataAndType(uri, "image/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            putExtra("crop", "true")
+            putExtra("return-data", true)
+            putExtra("aspectX", 1)
+            putExtra("aspectY", 1)
+        }
+
+        try {
+            startActivityForResult(intent, 200)
+        } catch (e: Exception) {
+            toast("Fitur crop belum tersedia di perangkat ini")
+        }
+    }
+
+    private fun createFilter(): ColorMatrix {
+        return when (selectedFilter) {
+            "Black & White" -> ColorMatrix().apply { setSaturation(0f) }
             "Sepia" -> ColorMatrix(floatArrayOf(
                 0.393f, 0.769f, 0.189f, 0f, 0f,
                 0.349f, 0.686f, 0.168f, 0f, 0f,
                 0.272f, 0.534f, 0.131f, 0f, 0f,
                 0f, 0f, 0f, 1f, 0f
             ))
-
-            "Vintage" -> ColorMatrix(floatArrayOf(
-                1.1f, 0.1f, 0f, 0f, 10f,
-                0.05f, 1f, 0.05f, 0f, 5f,
-                0f, 0.1f, 0.8f, 0f, 0f,
-                0f, 0f, 0f, 1f, 0f
-            ))
-
             "Cool" -> ColorMatrix(floatArrayOf(
                 0.9f, 0f, 0f, 0f, 0f,
                 0f, 1f, 0f, 0f, 0f,
                 0f, 0f, 1.2f, 0f, 10f,
                 0f, 0f, 0f, 1f, 0f
             ))
-
             "Warm" -> ColorMatrix(floatArrayOf(
                 1.2f, 0f, 0f, 0f, 10f,
                 0f, 1.05f, 0f, 0f, 0f,
                 0f, 0f, 0.85f, 0f, 0f,
                 0f, 0f, 0f, 1f, 0f
             ))
-
+            "Vintage" -> ColorMatrix(floatArrayOf(
+                1.1f, 0.1f, 0f, 0f, 10f,
+                0.05f, 1f, 0.05f, 0f, 5f,
+                0f, 0.1f, 0.8f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            ))
             "Cinematic" -> ColorMatrix(floatArrayOf(
                 1.15f, 0f, 0f, 0f, -8f,
                 0f, 1.05f, 0f, 0f, 0f,
                 0f, 0f, 0.9f, 0f, 8f,
                 0f, 0f, 0f, 1f, 0f
             ))
-
             else -> ColorMatrix()
         }
-        return matrix
     }
 
     private fun renderPhoto(): Bitmap? {
         val bitmap = original ?: return null
-
         val filter = createFilter()
-        filter.setSaturation(
-            saturation * if (selectedFilter == "Black & White") 0f else 1f
-        )
+        if (selectedFilter != "Black & White") {
+            filter.setSaturation(saturation)
+        }
 
         val scale = contrast
         val translate = brightness + 128f * (1f - scale)
@@ -258,7 +304,7 @@ class MainActivity : Activity() {
 
     private fun savePhoto() {
         val output = renderPhoto() ?: run {
-            Toast.makeText(this, "Pilih foto dahulu", Toast.LENGTH_SHORT).show()
+            toast("Pilih foto dahulu")
             return
         }
 
@@ -278,11 +324,15 @@ class MainActivity : Activity() {
                 contentResolver.openOutputStream(uri)?.use {
                     output.compress(Bitmap.CompressFormat.JPEG, 95, it)
                 }
-                Toast.makeText(this, "Foto berhasil disimpan!", Toast.LENGTH_LONG).show()
+                toast("Foto berhasil disimpan!")
             }
         } catch (e: Exception) {
-            Toast.makeText(this, "Gagal menyimpan foto", Toast.LENGTH_LONG).show()
+            toast("Gagal menyimpan foto")
         }
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     @Deprecated("Deprecated in Android")
@@ -293,17 +343,33 @@ class MainActivity : Activity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode == 100 && resultCode == RESULT_OK) {
-            val uri: Uri = data?.data ?: return
-            original = contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it)
+        if (resultCode == RESULT_OK) {
+            if (requestCode == 100) {
+                val uri = data?.data ?: return
+                original = contentResolver.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(it)
+                }
+                rotation = 0f
+                brightness = 0f
+                contrast = 1f
+                saturation = 1f
+                selectedFilter = "Original"
+                undoStack.clear()
+                redoStack.clear()
+                updatePhoto()
+            } else if (requestCode == 200) {
+                val bitmap = data?.extras?.getParcelable<Bitmap>("data")
+                if (bitmap != null) {
+                    saveUndo()
+                    original = bitmap
+                    rotation = 0f
+                    brightness = 0f
+                    contrast = 1f
+                    saturation = 1f
+                    selectedFilter = "Original"
+                    updatePhoto()
+                }
             }
-            brightness = 0f
-            contrast = 1f
-            saturation = 1f
-            rotation = 0f
-            selectedFilter = "Original"
-            updatePhoto()
         }
     }
 }
