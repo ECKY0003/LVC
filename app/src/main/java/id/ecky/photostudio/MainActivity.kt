@@ -825,3 +825,47 @@ class MainActivity : ComponentActivity() {
     }
     }
 }
+    
+            put(
+                MediaStore.Images.Media.MIME_TYPE,
+                "image/jpeg"
+            )
+
+            if (Build.VERSION.SDK_INT >= 29) {
+                put(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                    "Pictures/LVC"
+                )
+            }
+        }
+
+        val uri = contentResolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values
+        ) ?: run {
+            toast("Gagal menyimpan foto")
+            return
+        }
+
+        val saved = contentResolver.openOutputStream(uri)?.use {
+            bitmap.compress(
+                Bitmap.CompressFormat.JPEG,
+                95,
+                it
+            )
+        } ?: false
+
+        if (saved) {
+            toast("Foto berhasil disimpan di Pictures/LVC")
+        } else {
+            contentResolver.delete(uri, null, null)
+            toast("Gagal menyimpan foto")
+        }
+
+    } catch (e: Exception) {
+        toast("Gagal menyimpan: ${e.message}")
+    }
+}
+
+}
+
