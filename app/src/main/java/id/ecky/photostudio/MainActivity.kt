@@ -773,99 +773,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun savePhoto() {
-    val bitmap = renderPhoto() ?: run {
-        toast("Pilih foto dahulu")
-        return
-    }
-
-    try {
-        val values = ContentValues().apply {
-            put(
-                MediaStore.Images.Media.DISPLAY_NAME,
-                "LVC_EDIT_${System.currentTimeMillis()}.jpg"
-            )
-            put(
-                MediaStore.Images.Media.MIME_TYPE,
-                "image/jpeg"
-            )
-
-            if (Build.VERSION.SDK_INT >= 29) {
-                put(
-                    MediaStore.Images.Media.RELATIVE_PATH,
-                    "Pictures/LVC"
-                )
-            }
-        }
-
-        val uri = contentResolver.insert(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            values
-        ) ?: run {
-            toast("Gagal menyimpan foto")
+        val bitmap = renderPhoto() ?: run {
+            toast("Pilih foto dahulu")
             return
         }
 
-        val saved = contentResolver.openOutputStream(uri)?.use {
-            bitmap.compress(
-                Bitmap.CompressFormat.JPEG,
-                95,
-                it
-            )
-        } ?: false
-
-        if (saved) {
-            toast("Foto berhasil disimpan di Pictures/LVC")
-        } else {
-            contentResolver.delete(uri, null, null)
-            toast("Gagal menyimpan foto")
-        }
-
-    } catch (e: Exception) {
-        toast("Gagal menyimpan: ${e.message}")
-    }
-    }
-}
-    
-            put(
-                MediaStore.Images.Media.MIME_TYPE,
-                "image/jpeg"
-            )
-
-            if (Build.VERSION.SDK_INT >= 29) {
+        try {
+            val values = ContentValues().apply {
                 put(
-                    MediaStore.Images.Media.RELATIVE_PATH,
-                    "Pictures/LVC"
-                )
-            }
-        }
-
-        val uri = contentResolver.insert(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-            values
-        ) ?: run {
-            toast("Gagal menyimpan foto")
-            return
-        }
-
-        val saved = contentResolver.openOutputStream(uri)?.use {
-            bitmap.compress(
-                Bitmap.CompressFormat.JPEG,
-                95,
-                it
-            )
-        } ?: false
-
-        if (saved) {
-            toast("Foto berhasil disimpan di Pictures/LVC")
-        } else {
-            contentResolver.delete(uri, null, null)
-            toast("Gagal menyimpan foto")
-        }
-
-    } catch (e: Exception) {
-        toast("Gagal menyimpan: ${e.message}")
-    }
-}
-
-}
-
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    "LVC_EDIT_${System.c
