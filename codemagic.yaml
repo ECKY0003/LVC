@@ -1,6 +1,7 @@
+
 workflows:
   ecky-android:
-    name: ECKY PHOTO STUDIO
+    name: LVC
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -12,9 +13,10 @@ workflows:
         script: |
           gradle wrapper --gradle-version 8.9
 
-            - name: Build ECKY APK
+      - name: Build LVC APK
         script: |
-          chmod +x gradlew
+          chmod +x ./gradlew
           ./gradlew assembleDebug --stacktrace
+
     artifacts:
       - app/build/outputs/**/*.apk
