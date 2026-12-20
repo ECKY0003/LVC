@@ -4,20 +4,11 @@ package id.ecky.photostudio
 import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Typeface
+import android.graphics.*
 import android.net.Uri
 import android.provider.MediaStore
 import android.view.Gravity
 import android.widget.*
-import android.graphics.drawable.GradientDrawable
 
 class MainActivity : Activity() {
 
@@ -25,10 +16,15 @@ class MainActivity : Activity() {
     private lateinit var photoView: ImageView
     private var original: Bitmap? = null
     private var rotation = 0f
-
     private var brightness = 0f
     private var contrast = 1f
     private var saturation = 1f
+    private var selectedFilter = "Original"
+
+    private val filters = listOf(
+        "Original", "Vintage", "Black & White",
+        "Sepia", "Cool", "Warm", "Cinematic"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,35 +34,34 @@ class MainActivity : Activity() {
     private fun setupRoot() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 25, 20, 20)
+            setPadding(18, 20, 18, 20)
             setBackgroundColor(Color.rgb(15, 15, 18))
         }
         setContentView(root)
     }
 
-    private fun addButton(text: String, action: () -> Unit) {
-        val button = Button(this).apply {
-            this.text = text
+    private fun button(label: String, action: () -> Unit) {
+        val b = Button(this).apply {
+            text = label
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.rgb(35, 105, 245))
             setOnClickListener { action() }
         }
-        root.addView(button)
+        root.addView(b)
     }
 
     private fun showHome() {
         setupRoot()
 
-        val logo = TextView(this).apply {
-            text = "LVC"
-            textSize = 38f
+        val title = TextView(this).apply {
+            text = "LVC PHOTO STUDIO"
+            textSize = 28f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
         }
-        root.addView(logo)
+        root.addView(title)
 
-        addButton("PHOTO EDITOR") { showEditor() }
+        button("PHOTO EDITOR") { showEditor() }
     }
 
     private fun showEditor() {
@@ -89,7 +84,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         ))
 
-        addButton("PILIH FOTO") {
+        button("PILIH FOTO") {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 type = "image/*"
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -112,18 +107,42 @@ class MainActivity : Activity() {
             updatePhoto()
         }
 
-        addButton("ROTATE 90°") {
+        val filterTitle = TextView(this).apply {
+            text = "PHOTO FILTERS"
+            textSize = 17f
+            setTextColor(Color.YELLOW)
+            setPadding(0, 12, 0, 5)
+        }
+        root.addView(filterTitle)
+
+        val filterRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        filters.forEach { filter ->
+            val b = Button(this).apply {
+                text = filter
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                setOnClickListener {
+                    selectedFilter = filter
+                    updatePhoto()
+                }
+            }
+            filterRow.addView(b, LinearLayout.LayoutParams(
+                0, 55, 1f
+            ))
+        }
+
+        root.addView(filterRow)
+
+        button("ROTATE 90°") {
             rotation += 90f
             updatePhoto()
         }
 
-        addButton("SAVE PHOTO") {
-            savePhoto()
-        }
-
-        addButton("KEMBALI") {
-            showHome()
-        }
+        button("SAVE PHOTO") { savePhoto() }
+        button("KEMBALI") { showHome() }
     }
 
     private fun addSlider(
@@ -132,102 +151,116 @@ class MainActivity : Activity() {
         max: Int,
         action: (Int) -> Unit
     ) {
-        val label = TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = name
             setTextColor(Color.WHITE)
-            textSize = 14f
-        }
-        root.addView(label)
+        })
 
-        val slider = SeekBar(this).apply {
+        val seek = SeekBar(this).apply {
             this.max = max - min
             progress = -min
             setOnSeekBarChangeListener(object :
                 SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(
-                    seekBar: SeekBar?,
-                    progress: Int,
-                    fromUser: Boolean
+                    bar: SeekBar?, value: Int, fromUser: Boolean
                 ) {
-                    action(progress + min)
+                    if (fromUser) action(value + min)
                 }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStartTrackingTouch(bar: SeekBar?) {}
+                override fun onStopTrackingTouch(bar: SeekBar?) {}
             })
         }
-        root.addView(slider)
+        root.addView(seek)
     }
 
-    private fun updatePhoto() {
-        val bitmap = original ?: return
+    private fun createFilter(): ColorMatrix {
+        val matrix = when (selectedFilter) {
+            "Black & White" -> ColorMatrix().apply { setSaturation(0f) }
 
-        val matrix = ColorMatrix().apply {
-            setSaturation(saturation)
-            val scale = contrast
-            val translate = brightness + 128f * (1f - scale)
-
-            postConcat(ColorMatrix(floatArrayOf(
-                scale, 0f, 0f, 0f, translate,
-                0f, scale, 0f, 0f, translate,
-                0f, 0f, scale, 0f, translate,
+            "Sepia" -> ColorMatrix(floatArrayOf(
+                0.393f, 0.769f, 0.189f, 0f, 0f,
+                0.349f, 0.686f, 0.168f, 0f, 0f,
+                0.272f, 0.534f, 0.131f, 0f, 0f,
                 0f, 0f, 0f, 1f, 0f
-            )))
-        }
+            ))
 
-        val paint = Paint().apply {
-            colorFilter = ColorMatrixColorFilter(matrix)
+            "Vintage" -> ColorMatrix(floatArrayOf(
+                1.1f, 0.1f, 0f, 0f, 10f,
+                0.05f, 1f, 0.05f, 0f, 5f,
+                0f, 0.1f, 0.8f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            ))
+
+            "Cool" -> ColorMatrix(floatArrayOf(
+                0.9f, 0f, 0f, 0f, 0f,
+                0f, 1f, 0f, 0f, 0f,
+                0f, 0f, 1.2f, 0f, 10f,
+                0f, 0f, 0f, 1f, 0f
+            ))
+
+            "Warm" -> ColorMatrix(floatArrayOf(
+                1.2f, 0f, 0f, 0f, 10f,
+                0f, 1.05f, 0f, 0f, 0f,
+                0f, 0f, 0.85f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f
+            ))
+
+            "Cinematic" -> ColorMatrix(floatArrayOf(
+                1.15f, 0f, 0f, 0f, -8f,
+                0f, 1.05f, 0f, 0f, 0f,
+                0f, 0f, 0.9f, 0f, 8f,
+                0f, 0f, 0f, 1f, 0f
+            ))
+
+            else -> ColorMatrix()
         }
+        return matrix
+    }
+
+    private fun renderPhoto(): Bitmap? {
+        val bitmap = original ?: return null
+
+        val filter = createFilter()
+        filter.setSaturation(
+            saturation * if (selectedFilter == "Black & White") 0f else 1f
+        )
+
+        val scale = contrast
+        val translate = brightness + 128f * (1f - scale)
+
+        filter.postConcat(ColorMatrix(floatArrayOf(
+            scale, 0f, 0f, 0f, translate,
+            0f, scale, 0f, 0f, translate,
+            0f, 0f, scale, 0f, translate,
+            0f, 0f, 0f, 1f, 0f
+        )))
 
         val output = Bitmap.createBitmap(
             bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888
         )
 
-        Canvas(output).drawBitmap(bitmap, 0f, 0f, paint)
-
-        val rotateMatrix = Matrix().apply {
-            postRotate(rotation)
-        }
-
-        val rotated = Bitmap.createBitmap(
-            output, 0, 0, output.width, output.height,
-            rotateMatrix, true
+        Canvas(output).drawBitmap(
+            bitmap, 0f, 0f,
+            Paint().apply {
+                colorFilter = ColorMatrixColorFilter(filter)
+            }
         )
 
-        photoView.setImageBitmap(rotated)
-    }
-
-    private fun savePhoto() {
-        val bitmap = original ?: run {
-            Toast.makeText(this, "Pilih foto terlebih dahulu", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val matrix = ColorMatrix().apply {
-            setSaturation(saturation)
-            val scale = contrast
-            val translate = brightness + 128f * (1f - scale)
-            postConcat(ColorMatrix(floatArrayOf(
-                scale, 0f, 0f, 0f, translate,
-                0f, scale, 0f, 0f, translate,
-                0f, 0f, scale, 0f, translate,
-                0f, 0f, 0f, 1f, 0f
-            )))
-        }
-
-        val paint = Paint().apply {
-            colorFilter = ColorMatrixColorFilter(matrix)
-        }
-
-        val output = Bitmap.createBitmap(
-            bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888
-        )
-        Canvas(output).drawBitmap(bitmap, 0f, 0f, paint)
-
-        val rotated = Bitmap.createBitmap(
+        return Bitmap.createBitmap(
             output, 0, 0, output.width, output.height,
             Matrix().apply { postRotate(rotation) }, true
         )
+    }
+
+    private fun updatePhoto() {
+        renderPhoto()?.let { photoView.setImageBitmap(it) }
+    }
+
+    private fun savePhoto() {
+        val output = renderPhoto() ?: run {
+            Toast.makeText(this, "Pilih foto dahulu", Toast.LENGTH_SHORT).show()
+            return
+        }
 
         try {
             val values = android.content.ContentValues().apply {
@@ -241,9 +274,9 @@ class MainActivity : Activity() {
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
             )
 
-            uri?.let {
-                contentResolver.openOutputStream(it)?.use { stream ->
-                    rotated.compress(Bitmap.CompressFormat.JPEG, 95, stream)
+            if (uri != null) {
+                contentResolver.openOutputStream(uri)?.use {
+                    output.compress(Bitmap.CompressFormat.JPEG, 95, it)
                 }
                 Toast.makeText(this, "Foto berhasil disimpan!", Toast.LENGTH_LONG).show()
             }
@@ -269,7 +302,8 @@ class MainActivity : Activity() {
             contrast = 1f
             saturation = 1f
             rotation = 0f
-            original?.let { photoView.setImageBitmap(it) }
+            selectedFilter = "Original"
+            updatePhoto()
         }
     }
 }
