@@ -1,23 +1,22 @@
-
 package id.ecky.photostudio
 
-import android.app.Activity
-import android.os.Bundle
-import android.content.Intent
+import android.app.AlertDialog
 import android.content.ContentValues
+import android.content.Intent
 import android.graphics.*
+import android.media.MediaPlayer
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
-import android.app.AlertDialog
-import android.media.MediaScannerConnection
-import android.media.MediaPlayer
 import android.widget.MediaController
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
 
     private lateinit var root: LinearLayout
     private lateinit var photoView: ImageView
@@ -155,20 +154,195 @@ class MainActivity : Activity() {
                         MediaStore.Images.Media.RELATIVE_PATH,
                         "Pictures/LVC"
                     )
-            }
+                }
             }
 
-            cameraUri = contentResolver.insert(
+            val uri = contentResolver.insert(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 values
             )
 
-            if (cameraUri == null) {
+            if (uri == null) {
                 toast("Tidak dapat membuka kamera")
                 return
             }
 
-            cameraLauncher.launch(cameraUri)
+            cameraUri = uri
+            cameraLauncher.launch(uri)
+        } catch (e: Exception) {
+            toast("Kamera tidak tersedia")
+        }
+package id.ecky.photostudio
+
+import android.app.AlertDialog
+import android.content.ContentValues
+import android.content.Intent
+import android.graphics.*
+import android.media.MediaPlayer
+import android.media.MediaScannerConnection
+import android.net.Uri
+import android.os.Bundle
+import android.provider.MediaStore
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.*
+import android.widget.MediaController
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var root: LinearLayout
+    private lateinit var photoView: ImageView
+
+    private var original: Bitmap? = null
+    private var rotation = 0f
+    private var brightness = 0f
+    private var contrast = 1f
+    private var saturation = 1f
+    private var selectedFilter = "Original"
+    private var overlayText = ""
+
+    private var cameraUri: Uri? = null
+
+    private val undoStack = ArrayList<Bitmap>()
+    private val redoStack = ArrayList<Bitmap>()
+
+    private val filters = listOf(
+        "Original", "Vintage", "Black & White",
+        "Sepia", "Cool", "Warm", "Cinematic"
+    )
+
+    private val imagePicker =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) loadPhoto(uri)
+        }
+
+    private val videoPicker =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) showVideo(uri)
+        }
+
+    private val cameraLauncher =
+        registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+            if (success && cameraUri != null) {
+                loadPhoto(cameraUri!!)
+            } else {
+                toast("Foto tidak diambil")
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        showHome()
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun setupRoot() {
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setBackgroundColor(Color.rgb(15, 17, 23))
+        }
+        setContentView(root)
+    }
+
+    private fun title(text: String) {
+        root.addView(TextView(this).apply {
+            this.text = text
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.YELLOW)
+            setPadding(0, dp(12), 0, dp(18))
+        })
+    }
+
+    private fun button(text: String, action: () -> Unit) {
+        root.addView(Button(this).apply {
+            this.text = text
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(35, 105, 245))
+            setOnClickListener { action() }
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(48)
+        ).apply {
+            bottomMargin = dp(7)
+        })
+    }
+
+    private fun showHome() {
+        setupRoot()
+        title("LVC PHOTO STUDIO")
+
+        root.addView(TextView(this).apply {
+            text = "PHOTO & VIDEO CREATIVE STUDIO"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 0, 0, dp(30))
+        })
+
+        button("📷  KAMERA") { openCamera() }
+        button("🖼  PHOTO EDITOR") { showEditor() }
+        button("🎬  VIDEO EDITOR") { videoPicker.launch("video/*") }
+        button("📁  PILIH FOTO DARI GALERI") {
+            imagePicker.launch("image/*")
+        }
+
+        button("MY GALLERY") {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    "image/*"
+                )
+            }
+            try {
+                startActivity(intent)
+            } catch (e: Exception) {
+                toast("Galeri tidak tersedia")
+            }
+        }
+
+        root.addView(TextView(this).apply {
+            text = "LVC PHOTO STUDIO"
+            gravity = Gravity.CENTER
+            setTextColor(Color.GRAY)
+            setPadding(0, dp(30), 0, 0)
+        })
+    }
+
+    private fun openCamera() {
+        try {
+            val values = ContentValues().apply {
+                put(
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    "LVC_CAMERA_${System.currentTimeMillis()}.jpg"
+                )
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    put(
+                        MediaStore.Images.Media.RELATIVE_PATH,
+                        "Pictures/LVC"
+                    )
+                }
+            }
+
+            val uri = contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values
+            )
+
+            if (uri == null) {
+                toast("Tidak dapat membuka kamera")
+                return
+            }
+
+            cameraUri = uri
+            cameraLauncher.launch(uri)
         } catch (e: Exception) {
             toast("Kamera tidak tersedia")
         }
