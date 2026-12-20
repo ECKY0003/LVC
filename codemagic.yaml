@@ -12,10 +12,9 @@ workflows:
         script: |
           gradle wrapper --gradle-version 8.9
 
-      - name: Build ECKY APK
+            - name: Build ECKY APK
         script: |
           chmod +x gradlew
-          ./gradlew assembleDebug
-
+          ./gradlew assembleDebug --stacktrace
     artifacts:
       - app/build/outputs/**/*.apk
