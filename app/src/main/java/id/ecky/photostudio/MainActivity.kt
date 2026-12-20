@@ -1,18 +1,17 @@
+
 package id.ecky.photostudio
 
 import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Intent
 import android.graphics.*
-import android.media.MediaPlayer
-import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.*
-import android.widget.MediaController
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -28,29 +27,39 @@ class MainActivity : ComponentActivity() {
     private var saturation = 1f
     private var selectedFilter = "Original"
     private var overlayText = ""
-
     private var cameraUri: Uri? = null
 
     private val undoStack = ArrayList<Bitmap>()
     private val redoStack = ArrayList<Bitmap>()
 
     private val filters = listOf(
-        "Original", "Vintage", "Black & White",
-        "Sepia", "Cool", "Warm", "Cinematic"
+        "Original",
+        "Vintage",
+        "Black & White",
+        "Sepia",
+        "Cool",
+        "Warm",
+        "Cinematic"
     )
 
     private val imagePicker =
-        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        registerForActivityResult(
+            ActivityResultContracts.GetContent()
+        ) { uri ->
             if (uri != null) loadPhoto(uri)
         }
 
     private val videoPicker =
-        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        registerForActivityResult(
+            ActivityResultContracts.GetContent()
+        ) { uri ->
             if (uri != null) showVideo(uri)
         }
 
     private val cameraLauncher =
-        registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        registerForActivityResult(
+            ActivityResultContracts.TakePicture()
+        ) { success ->
             if (success && cameraUri != null) {
                 loadPhoto(cameraUri!!)
             } else {
@@ -63,20 +72,26 @@ class MainActivity : ComponentActivity() {
         showHome()
     }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
 
     private fun setupRoot() {
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             setBackgroundColor(Color.rgb(15, 17, 23))
         }
+
         setContentView(root)
     }
 
-    private fun title(text: String) {
-        root.addView(TextView(this).apply {
+    private fun addTitle(parent: LinearLayout, text: String) {
+        parent.addView(TextView(this).apply {
             this.text = text
             textSize = 25f
             gravity = Gravity.CENTER
@@ -85,8 +100,12 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun button(text: String, action: () -> Unit) {
-        root.addView(Button(this).apply {
+    private fun addButton(
+        parent: LinearLayout,
+        text: String,
+        action: () -> Unit
+    ) {
+        parent.addView(Button(this).apply {
             this.text = text
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -102,7 +121,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showHome() {
         setupRoot()
-        title("LVC PHOTO STUDIO")
+        addTitle(root, "LVC PHOTO STUDIO")
 
         root.addView(TextView(this).apply {
             text = "PHOTO & VIDEO CREATIVE STUDIO"
@@ -112,21 +131,32 @@ class MainActivity : ComponentActivity() {
             setPadding(0, 0, 0, dp(30))
         })
 
-        button("📷  KAMERA") { openCamera() }
-        button("🖼  PHOTO EDITOR") { showEditor() }
-        button("🎬  VIDEO EDITOR") { videoPicker.launch("video/*") }
-        button("📁  PILIH FOTO DARI GALERI") {
+        addButton(root, "📷  KAMERA") {
+            openCamera()
+        }
+
+        addButton(root, "🖼  PHOTO EDITOR") {
+            showEditor()
+        }
+
+        addButton(root, "🎬  VIDEO EDITOR") {
+            videoPicker.launch("video/*")
+        }
+
+        addButton(root, "📁  PILIH FOTO DARI GALERI") {
             imagePicker.launch("image/*")
         }
 
-        button("MY GALLERY") {
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    "image/*"
-                )
-            }
+        addButton(root, "MY GALLERY") {
             try {
+                val intent = Intent(
+                    Intent.ACTION_VIEW
+                ).apply {
+                    setDataAndType(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        "image/*"
+                    )
+                }
                 startActivity(intent)
             } catch (e: Exception) {
                 toast("Galeri tidak tersedia")
@@ -146,184 +176,14 @@ class MainActivity : ComponentActivity() {
             val values = ContentValues().apply {
                 put(
                     MediaStore.Images.Media.DISPLAY_NAME,
-                    "LVC_CAMERA_${System.currentTimeMillis()}.jpg"
+                    "LVC_${System.currentTimeMillis()}.jpg"
                 )
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    put(
-                        MediaStore.Images.Media.RELATIVE_PATH,
-                        "Pictures/LVC"
-                    )
-                }
-            }
-
-            val uri = contentResolver.insert(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                values
-            )
-
-            if (uri == null) {
-                toast("Tidak dapat membuka kamera")
-                return
-            }
-
-            cameraUri = uri
-            cameraLauncher.launch(uri)
-        } catch (e: Exception) {
-            toast("Kamera tidak tersedia")
-        }
-package id.ecky.photostudio
-
-import android.app.AlertDialog
-import android.content.ContentValues
-import android.content.Intent
-import android.graphics.*
-import android.media.MediaPlayer
-import android.media.MediaScannerConnection
-import android.net.Uri
-import android.os.Bundle
-import android.provider.MediaStore
-import android.view.Gravity
-import android.view.ViewGroup
-import android.widget.*
-import android.widget.MediaController
-import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
-
-class MainActivity : ComponentActivity() {
-
-    private lateinit var root: LinearLayout
-    private lateinit var photoView: ImageView
-
-    private var original: Bitmap? = null
-    private var rotation = 0f
-    private var brightness = 0f
-    private var contrast = 1f
-    private var saturation = 1f
-    private var selectedFilter = "Original"
-    private var overlayText = ""
-
-    private var cameraUri: Uri? = null
-
-    private val undoStack = ArrayList<Bitmap>()
-    private val redoStack = ArrayList<Bitmap>()
-
-    private val filters = listOf(
-        "Original", "Vintage", "Black & White",
-        "Sepia", "Cool", "Warm", "Cinematic"
-    )
-
-    private val imagePicker =
-        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) loadPhoto(uri)
-        }
-
-    private val videoPicker =
-        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            if (uri != null) showVideo(uri)
-        }
-
-    private val cameraLauncher =
-        registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-            if (success && cameraUri != null) {
-                loadPhoto(cameraUri!!)
-            } else {
-                toast("Foto tidak diambil")
-            }
-        }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        showHome()
-    }
-
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
-
-    private fun setupRoot() {
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            setBackgroundColor(Color.rgb(15, 17, 23))
-        }
-        setContentView(root)
-    }
-
-    private fun title(text: String) {
-        root.addView(TextView(this).apply {
-            this.text = text
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(Color.YELLOW)
-            setPadding(0, dp(12), 0, dp(18))
-        })
-    }
-
-    private fun button(text: String, action: () -> Unit) {
-        root.addView(Button(this).apply {
-            this.text = text
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(35, 105, 245))
-            setOnClickListener { action() }
-        }, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(48)
-        ).apply {
-            bottomMargin = dp(7)
-        })
-    }
-
-    private fun showHome() {
-        setupRoot()
-        title("LVC PHOTO STUDIO")
-
-        root.addView(TextView(this).apply {
-            text = "PHOTO & VIDEO CREATIVE STUDIO"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
-            setPadding(0, 0, 0, dp(30))
-        })
-
-        button("📷  KAMERA") { openCamera() }
-        button("🖼  PHOTO EDITOR") { showEditor() }
-        button("🎬  VIDEO EDITOR") { videoPicker.launch("video/*") }
-        button("📁  PILIH FOTO DARI GALERI") {
-            imagePicker.launch("image/*")
-        }
-
-        button("MY GALLERY") {
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    "image/*"
-                )
-            }
-            try {
-                startActivity(intent)
-            } catch (e: Exception) {
-                toast("Galeri tidak tersedia")
-            }
-        }
-
-        root.addView(TextView(this).apply {
-            text = "LVC PHOTO STUDIO"
-            gravity = Gravity.CENTER
-            setTextColor(Color.GRAY)
-            setPadding(0, dp(30), 0, 0)
-        })
-    }
-
-    private fun openCamera() {
-        try {
-            val values = ContentValues().apply {
                 put(
-                    MediaStore.Images.Media.DISPLAY_NAME,
-                    "LVC_CAMERA_${System.currentTimeMillis()}.jpg"
+                    MediaStore.Images.Media.MIME_TYPE,
+                    "image/jpeg"
                 )
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
+
+                if (Build.VERSION.SDK_INT >= 29) {
                     put(
                         MediaStore.Images.Media.RELATIVE_PATH,
                         "Pictures/LVC"
@@ -343,6 +203,7 @@ class MainActivity : ComponentActivity() {
 
             cameraUri = uri
             cameraLauncher.launch(uri)
+
         } catch (e: Exception) {
             toast("Kamera tidak tersedia")
         }
@@ -359,7 +220,11 @@ class MainActivity : ComponentActivity() {
                 return
             }
 
-            original = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+            original = bitmap.copy(
+                Bitmap.Config.ARGB_8888,
+                true
+            )
+
             rotation = 0f
             brightness = 0f
             contrast = 1f
@@ -372,6 +237,7 @@ class MainActivity : ComponentActivity() {
 
             showEditor()
             updatePhoto()
+
         } catch (e: Exception) {
             toast("Gagal membuka foto")
         }
@@ -379,47 +245,66 @@ class MainActivity : ComponentActivity() {
 
     private fun showEditor() {
         setupRoot()
-        title("LVC PHOTO EDITOR")
+        addTitle(root, "LVC PHOTO EDITOR")
 
         photoView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.rgb(30, 32, 40))
         }
 
-        root.addView(photoView, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(260)
-        ))
+        root.addView(
+            photoView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(230)
+            )
+        )
 
         val scroll = ScrollView(this)
+
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        scroll.addView(controls)
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            0,
-            1f
-        ))
 
-        button("PILIH FOTO") {
+        scroll.addView(controls)
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        addButton(controls, "PILIH FOTO") {
             imagePicker.launch("image/*")
         }
 
-        button("AMBIL FOTO") { openCamera() }
+        addButton(controls, "AMBIL FOTO") {
+            openCamera()
+        }
 
-        button("CROP FOTO") { cropPhoto() }
+        addButton(controls, "CROP FOTO") {
+            cropPhoto()
+        }
 
-        button("ROTATE 90°") {
-            if (original == null) return@button
+        addButton(controls, "ROTATE 90°") {
+            if (original == null) {
+                toast("Pilih foto dahulu")
+                return@addButton
+            }
+
             pushUndo()
             rotation += 90f
             updatePhoto()
         }
 
-        button("TAMBAH TEKS") { addText() }
+        addButton(controls, "TAMBAH TEKS") {
+            addText()
+        }
 
-        button("HAPUS TEKS") {
+        addButton(controls, "HAPUS TEKS") {
             if (overlayText.isNotEmpty()) {
                 pushUndo()
                 overlayText = ""
@@ -427,63 +312,75 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        button("BLUR SEDERHANA") { applyBlur() }
+        addButton(controls, "BLUR SEDERHANA") {
+            applyBlur()
+        }
 
-        button("UNDO") { undo() }
-        button("REDO") { redo() }
+        addButton(controls, "UNDO") {
+            undo()
+        }
 
-        addSlider("Brightness", -100, 100) {
+        addButton(controls, "REDO") {
+            redo()
+        }
+
+        addSlider(controls, "Brightness", -100, 100) {
             brightness = it.toFloat()
             updatePhoto()
         }
 
-        addSlider("Contrast", 0, 200) {
+        addSlider(controls, "Contrast", 0, 200) {
             contrast = it / 100f
             updatePhoto()
         }
 
-        addSlider("Saturation", 0, 200) {
+        addSlider(controls, "Saturation", 0, 200) {
             saturation = it / 100f
             updatePhoto()
         }
 
         controls.addView(TextView(this).apply {
             text = "FILTER FOTO"
-            textSize = 17f
+            textSize = 18f
             setTextColor(Color.YELLOW)
-            setPadding(0, dp(12), 0, dp(5))
+            setPadding(0, dp(15), 0, dp(8))
         })
 
         filters.forEach { filter ->
-            button(filter) {
+            addButton(controls, filter) {
                 if (original == null) {
                     toast("Pilih foto dahulu")
-                    return@button
+                    return@addButton
                 }
+
                 pushUndo()
                 selectedFilter = filter
                 updatePhoto()
             }
         }
 
-        button("SIMPAN FOTO") { savePhoto() }
-        button("KEMBALI KE MENU") { showHome() }
+        addButton(controls, "SIMPAN FOTO") {
+            savePhoto()
+        }
+
+        addButton(controls, "KEMBALI KE MENU") {
+            showHome()
+        }
     }
 
     private fun addSlider(
+        parent: LinearLayout,
         name: String,
         min: Int,
         max: Int,
         action: (Int) -> Unit
     ) {
-        val label = TextView(this).apply {
+        parent.addView(TextView(this).apply {
             text = name
             textSize = 14f
             setTextColor(Color.WHITE)
             setPadding(0, dp(8), 0, 0)
-        }
-
-        root.addView(label)
+        })
 
         val seek = SeekBar(this).apply {
             this.max = max - min
@@ -491,41 +388,60 @@ class MainActivity : ComponentActivity() {
 
             setOnSeekBarChangeListener(
                 object : SeekBar.OnSeekBarChangeListener {
+
                     override fun onProgressChanged(
                         bar: SeekBar?,
                         value: Int,
                         fromUser: Boolean
                     ) {
-                        if (fromUser) action(value + min)
+                        if (fromUser) {
+                            action(value + min)
+                        }
                     }
 
-                    override fun onStartTrackingTouch(bar: SeekBar?) {
+                    override fun onStartTrackingTouch(
+                        bar: SeekBar?
+                    ) {
                         pushUndo()
                     }
 
-                    override fun onStopTrackingTouch(bar: SeekBar?) {}
+                    override fun onStopTrackingTouch(
+                        bar: SeekBar?
+                    ) {}
                 }
             )
         }
 
-        root.addView(seek)
+        parent.addView(seek)
     }
 
     private fun pushUndo() {
-        val rendered = renderPhoto() ?: return
-        undoStack.add(rendered.copy(Bitmap.Config.ARGB_8888, true))
-        if (undoStack.size > 15) undoStack.removeAt(0)
+        val bitmap = renderPhoto() ?: return
+
+        undoStack.add(
+            bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        )
+
+        if (undoStack.size > 15) {
+            undoStack.removeAt(0)
+        }
+
         redoStack.clear()
     }
 
     private fun restoreBitmap(bitmap: Bitmap) {
-        original = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        original = bitmap.copy(
+            Bitmap.Config.ARGB_8888,
+            true
+        )
+
         rotation = 0f
         brightness = 0f
         contrast = 1f
         saturation = 1f
         selectedFilter = "Original"
         overlayText = ""
+
         updatePhoto()
     }
 
@@ -536,10 +452,14 @@ class MainActivity : ComponentActivity() {
         }
 
         renderPhoto()?.let {
-            redoStack.add(it.copy(Bitmap.Config.ARGB_8888, true))
+            redoStack.add(
+                it.copy(Bitmap.Config.ARGB_8888, true)
+            )
         }
 
-        restoreBitmap(undoStack.removeAt(undoStack.lastIndex))
+        restoreBitmap(
+            undoStack.removeAt(undoStack.lastIndex)
+        )
     }
 
     private fun redo() {
@@ -549,10 +469,14 @@ class MainActivity : ComponentActivity() {
         }
 
         renderPhoto()?.let {
-            undoStack.add(it.copy(Bitmap.Config.ARGB_8888, true))
+            undoStack.add(
+                it.copy(Bitmap.Config.ARGB_8888, true)
+            )
         }
 
-        restoreBitmap(redoStack.removeAt(redoStack.lastIndex))
+        restoreBitmap(
+            redoStack.removeAt(redoStack.lastIndex)
+        )
     }
 
     private fun cropPhoto() {
@@ -571,7 +495,6 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("PILIH UKURAN CROP")
             .setItems(options) { _, which ->
-                pushUndo()
 
                 val ratio = when (which) {
                     0 -> 1f
@@ -597,11 +520,20 @@ class MainActivity : ComponentActivity() {
                     cropH = (h * 0.85f).toInt()
                 }
 
+                cropW = cropW.coerceIn(1, w)
+                cropH = cropH.coerceIn(1, h)
+
                 val x = (w - cropW) / 2
                 val y = (h - cropH) / 2
 
+                pushUndo()
+
                 val cropped = Bitmap.createBitmap(
-                    bitmap, x, y, cropW, cropH
+                    bitmap,
+                    x,
+                    y,
+                    cropW,
+                    cropH
                 )
 
                 restoreBitmap(cropped)
@@ -622,6 +554,7 @@ class MainActivity : ComponentActivity() {
             .setView(input)
             .setPositiveButton("TAMBAH") { _, _ ->
                 val value = input.text.toString()
+
                 if (value.isNotBlank()) {
                     pushUndo()
                     overlayText = value
@@ -638,9 +571,9 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        pushUndo()
-
         try {
+            pushUndo()
+
             val small = Bitmap.createScaledBitmap(
                 bitmap,
                 (bitmap.width / 12).coerceAtLeast(1),
@@ -649,7 +582,10 @@ class MainActivity : ComponentActivity() {
             )
 
             original = Bitmap.createScaledBitmap(
-                small, bitmap.width, bitmap.height, true
+                small,
+                bitmap.width,
+                bitmap.height,
+                true
             )
 
             rotation = 0f
@@ -660,14 +596,16 @@ class MainActivity : ComponentActivity() {
             overlayText = ""
 
             updatePhoto()
-            toast("Efek soft blur diterapkan")
+            toast("Soft blur diterapkan")
+
         } catch (e: Exception) {
             toast("Blur gagal")
         }
     }
 
-    private fun createFilter(): ColorMatrix {
+    private fun filterMatrix(): ColorMatrix {
         return when (selectedFilter) {
+
             "Sepia" -> ColorMatrix(floatArrayOf(
                 0.393f, 0.769f, 0.189f, 0f, 0f,
                 0.349f, 0.686f, 0.168f, 0f, 0f,
@@ -697,86 +635,105 @@ class MainActivity : ComponentActivity() {
             ))
 
             "Cinematic" -> ColorMatrix(floatArrayOf(
-                1.15f, 0f, 0f, 0f, -8f,
-                0f, 1.05f, 0f, 0f, 0f,
-                0f, 0f, 0.9f, 0f, 8f,
+                1.1f, 0f, 0f, 0f, 0f,
+                0f, 1f, 0f, 0f, 0f,
+                0f, 0f, 0.9f, 0f, 0f,
                 0f, 0f, 0f, 1f, 0f
             ))
+
+            "Black & White" -> ColorMatrix().apply {
+                setSaturation(0f)
+            }
 
             else -> ColorMatrix()
         }
     }
 
     private fun renderPhoto(): Bitmap? {
-        val bitmap = original ?: return null
+        val source = original ?: return null
 
-        val filter = createFilter()
-
-        if (selectedFilter == "Black & White") {
-            filter.setSaturation(0f)
-        } else {
-            filter.postConcat(ColorMatrix().apply {
-                setSaturation(saturation)
-            })
+        val matrix = Matrix().apply {
+            postRotate(rotation)
         }
 
-        val scale = contrast
-        val translate = brightness + 128f * (1f - scale)
-
-        filter.postConcat(ColorMatrix(floatArrayOf(
-            scale, 0f, 0f, 0f, translate,
-            0f, scale, 0f, 0f, translate,
-            0f, 0f, scale, 0f, translate,
-            0f, 0f, 0f, 1f, 0f
-        )))
-
-        val output = Bitmap.createBitmap(
-            bitmap.width,
-            bitmap.height,
-            Bitmap.Config.ARGB_8888
-        )
-
-        Canvas(output).drawBitmap(
-            bitmap,
-            0f,
-            0f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                colorFilter = ColorMatrixColorFilter(filter)
-            }
-        )
-
         val rotated = Bitmap.createBitmap(
-            output, 0, 0,
-            output.width, output.height,
-            Matrix().apply { postRotate(rotation) },
+            source,
+            0,
+            0,
+            source.width,
+            source.height,
+            matrix,
             true
         )
 
-        if (overlayText.isNotBlank()) {
-            Canvas(rotated).drawText(
-                overlayText,
-                rotated.width * 0.08f,
-                rotated.height * 0.9f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
-                    textSize = (rotated.width * 0.07f).coerceAtLeast(24f)
-                    setShadowLayer(5f, 2f, 2f, Color.BLACK)
-                    typeface = Typeface.DEFAULT_BOLD
-                }
+        val result = Bitmap.createBitmap(
+            rotated.width,
+            rotated.height,
+            Bitmap.Config.ARGB_8888
+        )
+
+        val colorMatrix = ColorMatrix().apply {
+            setSaturation(saturation)
+            postConcat(filterMatrix())
+
+            postConcat(
+                ColorMatrix(floatArrayOf(
+                    contrast, 0f, 0f, 0f, brightness,
+                    0f, contrast, 0f, 0f, brightness,
+                    0f, 0f, contrast, 0f, brightness,
+                    0f, 0f, 0f, 1f, 0f
+                ))
             )
         }
 
-        return rotated
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            colorFilter = ColorMatrixColorFilter(colorMatrix)
+        }
+
+        val canvas = Canvas(result)
+        canvas.drawBitmap(rotated, 0f, 0f, paint)
+
+        if (overlayText.isNotEmpty()) {
+            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = (result.width * 0.07f)
+                    .coerceIn(24f, 100f)
+                typeface = Typeface.create(
+                    "sans-serif",
+                    Typeface.BOLD
+                )
+                setShadowLayer(5f, 2f, 2f, Color.BLACK)
+            }
+
+            canvas.drawText(
+                overlayText,
+                result.width * 0.05f,
+                result.height * 0.9f,
+                textPaint
+            )
+        }
+
+        if (rotated !== source && !rotated.isRecycled) {
+            rotated.recycle()
+        }
+
+        return result
     }
 
     private fun updatePhoto() {
-        renderPhoto()?.let {
-            photoView.setImageBitmap(it)
+        if (!::photoView.isInitialized) return
+
+        val bitmap = renderPhoto()
+
+        if (bitmap != null) {
+            photoView.setImageBitmap(bitmap)
+        } else {
+            photoView.setImageDrawable(null)
         }
     }
 
     private fun savePhoto() {
-        val output = renderPhoto() ?: run {
+        val bitmap = renderPhoto() ?: run {
             toast("Pilih foto dahulu")
             return
         }
@@ -785,11 +742,15 @@ class MainActivity : ComponentActivity() {
             val values = ContentValues().apply {
                 put(
                     MediaStore.Images.Media.DISPLAY_NAME,
-                    "LVC_${System.currentTimeMillis()}.jpg"
+                    "LVC_EDIT_${System.currentTimeMillis()}.jpg"
                 )
-                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
 
-                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                put(
+                    MediaStore.Images.Media.MIME_TYPE,
+                    "image/jpeg"
+                )
+
+                if (Build.VERSION.SDK_INT >= 29) {
                     put(
                         MediaStore.Images.Media.RELATIVE_PATH,
                         "Pictures/LVC"
@@ -800,67 +761,17 @@ class MainActivity : ComponentActivity() {
             val uri = contentResolver.insert(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 values
-            )
-
-            if (uri != null) {
-                val saved = contentResolver.openOutputStream(uri)?.use {
-                    output.compress(Bitmap.CompressFormat.JPEG, 95, it)
-                } ?: false
-
-                if (saved) {
-                    toast("Foto tersimpan di Pictures/LVC")
-                } else {
-                    toast("Gagal menyimpan foto")
-                }
-            } else {
-                toast("Gagal membuat file foto")
+            ) ?: run {
+                toast("Gagal menyimpan foto")
+                return
             }
-        } catch (e: Exception) {
-            toast("Gagal menyimpan: ${e.message}")
-        }
-    }
 
-    private fun showVideo(uri: Uri) {
-        setupRoot()
-        title("LVC VIDEO PLAYER")
+            val saved = contentResolver.openOutputStream(uri)?.use {
+                bitmap.compress(
+                    Bitmap.CompressFormat.JPEG,
+                    95,
+                    it
+                )
+            } ?: false
 
-        val video = VideoView(this)
-
-        root.addView(video, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            0,
-            1f
-        ))
-
-        video.setVideoURI(uri)
-
-        val controller = MediaController(this)
-        controller.setAnchorView(video)
-        video.setMediaController(controller)
-
-        video.setOnPreparedListener {
-            video.start()
-        }
-
-        video.setOnErrorListener { _, _, _ ->
-            toast("Video tidak dapat diputar")
-            true
-        }
-
-        button("PILIH VIDEO LAIN") {
-            videoPicker.launch("video/*")
-        }
-
-        button("KEMBALI") {
-            showHome()
-        }
-    }
-
-    private fun toast(message: String) {
-        Toast.makeText(
-            this,
-            message,
-            Toast.LENGTH_SHORT
-        ).show()
-    }
-}
+        
