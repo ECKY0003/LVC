@@ -760,7 +760,7 @@ class MainActivity : ComponentActivity() {
         return result
     }
 
-        private fun savePhoto() {
+            private fun savePhoto() {
         val bitmap = renderPhoto() ?: run {
             toast("Pilih foto dahulu")
             return
@@ -810,6 +810,18 @@ class MainActivity : ComponentActivity() {
 
         } catch (e: Exception) {
             toast("Gagal menyimpan: ${e.message}")
+        }
+    }
+
+    private fun updatePhoto() {
+        if (!::photoView.isInitialized) return
+
+        val bitmap = renderPhoto()
+
+        if (bitmap != null) {
+            photoView.setImageBitmap(bitmap)
+        } else {
+            photoView.setImageDrawable(null)
         }
     }
 }
