@@ -243,6 +243,46 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun showVideo(uri: Uri) {
+        setupRoot()
+        addTitle(root, "LVC VIDEO PLAYER")
+
+        val videoView = VideoView(this)
+
+        root.addView(
+            videoView,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(300)
+            )
+        )
+
+        videoView.setVideoURI(uri)
+
+        videoView.setOnPreparedListener {
+            videoView.start()
+        }
+
+        videoView.setOnErrorListener { _, _, _ ->
+            toast("Video tidak dapat diputar")
+            true
+        }
+
+        addButton(root, "PUTAR ULANG") {
+            videoView.seekTo(0)
+            videoView.start()
+        }
+
+        addButton(root, "JEDA VIDEO") {
+            videoView.pause()
+        }
+
+        addButton(root, "KEMBALI KE MENU") {
+            videoView.stopPlayback()
+            showHome()
+        }
+    }
+
     private fun showEditor() {
         setupRoot()
         addTitle(root, "LVC PHOTO EDITOR")
@@ -742,36 +782,4 @@ class MainActivity : ComponentActivity() {
             val values = ContentValues().apply {
                 put(
                     MediaStore.Images.Media.DISPLAY_NAME,
-                    "LVC_EDIT_${System.currentTimeMillis()}.jpg"
-                )
-
-                put(
-                    MediaStore.Images.Media.MIME_TYPE,
-                    "image/jpeg"
-                )
-
-                if (Build.VERSION.SDK_INT >= 29) {
-                    put(
-                        MediaStore.Images.Media.RELATIVE_PATH,
-                        "Pictures/LVC"
-                    )
-                }
-            }
-
-            val uri = contentResolver.insert(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                values
-            ) ?: run {
-                toast("Gagal menyimpan foto")
-                return
-            }
-
-            val saved = contentResolver.openOutputStream(uri)?.use {
-                bitmap.compress(
-                    Bitmap.CompressFormat.JPEG,
-                    95,
-                    it
-                )
-            } ?: false
-
-        
+                    "LVC_EDIT_${System.c
